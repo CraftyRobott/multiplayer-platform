@@ -34,6 +34,11 @@ for (const u in users) {
 const queue = [];
 const rooms = {};
 
+const socketToUser = {};
+const userToSocket = {};
+const socketToRoom = {};
+const disconnectTimers = {};
+
 function checkWinner(board) {
     const wins = [
         [0,1,2],[3,4,5],[6,7,8],
@@ -77,7 +82,10 @@ io.on("connection", (socket) => {
         };
 
         saveUsers(users);
+
         socket.user = username;
+        socketToUser[socket.id] = username;
+        userToSocket[username] = socket.id;
 
         cb({ ok:true });
     });
@@ -90,6 +98,25 @@ io.on("connection", (socket) => {
         if (!ok) return cb({ ok:false });
 
         socket.user = username;
+        socketToUser[socket.id] = username;
+        userToSocket[username] = socket.id;
+
+        // cancel disconnect timer if reconnecting
+        const roomId = socketToRoom[socket.id];
+
+        if (roomId && disconnectTimers[roomId]) {
+            clearInterval(disconnectTimers[roomId]);
+            delete disconnectTimers[roomId];
+
+            const room = rooms[roomId];
+            if (room) {
+                const opponent = room.players.find(p => p.id !== socket.id);
+                if (opponent) {
+                    io.to(opponent.id).emit("opponentReconnected");
+                }
+            }
+        }
+
         cb({ ok:true });
     });
 
@@ -103,9 +130,8 @@ io.on("connection", (socket) => {
         });
     });
 
-        // LEADERBOARD
+    // LEADERBOARD
     socket.on("getLeaderboard", () => {
-
         const leaderboard = Object.entries(users)
             .map(([name, data]) => ({
                 user: name,
@@ -147,6 +173,9 @@ io.on("connection", (socket) => {
 
         p1.roomId = roomId;
         p2.roomId = roomId;
+
+        socketToRoom[p1.id] = roomId;
+        socketToRoom[p2.id] = roomId;
 
         io.to(roomId).emit("matchFound");
         io.to(roomId).emit("gameState", rooms[roomId]);
@@ -213,9 +242,60 @@ io.on("connection", (socket) => {
         }
 
         room.turn = room.turn === "X" ? "O" : "X";
-
         io.to(socket.roomId).emit("gameState", room);
     });
+
+    // DISCONNECT WITH 5 SECOND GRACE
+    socket.on("disconnect", () => {
+
+        const user = socketToUser[socket.id];
+        const roomId = socketToRoom[socket.id];
+
+        delete socketToUser[socket.id];
+        delete socketToRoom[socket.id];
+
+        if (!user || !roomId) return;
+
+        const room = rooms[roomId];
+        if (!room) return;
+
+        const opponent = room.players.find(p => p.id !== socket.id);
+        if (!opponent) return;
+
+        let timeLeft = 5;
+
+        io.to(opponent.id).emit("opponentDisconnected", { timeLeft });
+
+        disconnectTimers[roomId] = setInterval(() => {
+
+            timeLeft--;
+
+            io.to(opponent.id).emit("opponentDisconnectedTick", {
+                timeLeft
+            });
+
+            if (timeLeft <= 0) {
+                clearInterval(disconnectTimers[roomId]);
+                delete disconnectTimers[roomId];
+
+                addStat(opponent.user, "win");
+                addStat(user, "loss");
+
+                io.to(opponent.id).emit("gameOver", {
+                    winner: opponent.id === room.players[0].id ? "X" : "O",
+                    line: null,
+                    disconnected: true
+                });
+
+                delete rooms[roomId];
+            }
+
+        }, 100);
+
+        const idx = queue.findIndex(s => s.id === socket.id);
+        if (idx !== -1) queue.splice(idx, 1);
+    });
+
 });
 
 server.listen(3000, () => {

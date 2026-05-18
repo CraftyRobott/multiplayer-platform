@@ -24,7 +24,16 @@ function saveUsers(users) {
 
 let users = loadUsers();
 
-// ---------------- GAME STATE ----------------
+// ---------------- MIGRATE OLD USERS ----------------
+for (const u in users) {
+    if (!users[u].stats) {
+        users[u].stats = {
+            ttt: { played: 0, wins: 0, losses: 0, draws: 0 }
+        };
+    }
+}
+
+// ---------------- GAME ----------------
 const queue = [];
 const rooms = {};
 
@@ -50,25 +59,53 @@ function checkWinner(board) {
     return null;
 }
 
-// ---------------- SOCKET.IO ----------------
+// ---------------- STATS ----------------
+function addStat(username, type) {
+    if (!username || !users[username]) return;
+
+    const stats = users[username].stats.ttt;
+
+    if (type === "win") {
+        stats.wins++;
+        stats.played++;
+    }
+
+    if (type === "loss") {
+        stats.losses++;
+        stats.played++;
+    }
+
+    if (type === "draw") {
+        stats.draws++;
+        stats.played++;
+    }
+
+    saveUsers(users);
+}
+
+// ---------------- SOCKETS ----------------
 io.on("connection", (socket) => {
 
     socket.user = null;
 
-    // ---------- AUTH ----------
+    // ---------- SIGNUP ----------
     socket.on("signup", async ({ username, password }, cb) => {
         if (users[username]) return cb({ ok:false, error:"Username exists" });
 
         users[username] = {
-            password: await bcrypt.hash(password, 10)
+            password: await bcrypt.hash(password, 10),
+            stats: {
+                ttt: { played: 0, wins: 0, losses: 0, draws: 0 }
+            }
         };
 
         saveUsers(users);
-        socket.user = username;
 
+        socket.user = username;
         cb({ ok:true });
     });
 
+    // ---------- LOGIN ----------
     socket.on("login", async ({ username, password }, cb) => {
         const user = users[username];
         if (!user) return cb({ ok:false, error:"User not found" });
@@ -105,7 +142,10 @@ io.on("connection", (socket) => {
 
         rooms[roomId] = {
             board: Array(9).fill(null),
-            players: [p1.id, p2.id],
+            players: [
+                { id: p1.id, user: p1.user },
+                { id: p2.id, user: p2.user }
+            ],
             turn: "X"
         };
 
@@ -119,13 +159,15 @@ io.on("connection", (socket) => {
         io.to(roomId).emit("gameState", rooms[roomId]);
     });
 
-    // ---------- GAME MOVES ----------
+    // ---------- MOVE ----------
     socket.on("makeMove", (index) => {
         const roomId = socket.roomId;
         const room = rooms[roomId];
         if (!room) return;
 
-        const playerIndex = room.players.indexOf(socket.id);
+        const playerIndex = room.players.findIndex(p => p.id === socket.id);
+        if (playerIndex === -1) return;
+
         const symbol = playerIndex === 0 ? "X" : "O";
 
         if (room.turn !== symbol) return;
@@ -133,13 +175,22 @@ io.on("connection", (socket) => {
 
         room.board[index] = symbol;
 
-        // ---------------- WIN CHECK ----------------
         const result = checkWinner(room.board);
 
+        // ---------------- WIN ----------------
         if (result) {
             io.to(roomId).emit("gameState", room);
 
             setTimeout(() => {
+                const p1 = room.players[0].user;
+                const p2 = room.players[1].user;
+
+                const winnerUser = result.winner === "X" ? p1 : p2;
+                const loserUser  = result.winner === "X" ? p2 : p1;
+
+                addStat(winnerUser, "win");
+                addStat(loserUser, "loss");
+
                 io.to(roomId).emit("gameOver", {
                     winner: result.winner,
                     line: result.line,
@@ -150,13 +201,19 @@ io.on("connection", (socket) => {
             return;
         }
 
-        // ---------------- DRAW CHECK ----------------
+        // ---------------- DRAW ----------------
         const isDraw = room.board.every(cell => cell !== null);
 
         if (isDraw) {
             io.to(roomId).emit("gameState", room);
 
             setTimeout(() => {
+                const p1 = room.players[0].user;
+                const p2 = room.players[1].user;
+
+                addStat(p1, "draw");
+                addStat(p2, "draw");
+
                 io.to(roomId).emit("gameOver", {
                     winner: "Draw",
                     line: null,
@@ -167,7 +224,7 @@ io.on("connection", (socket) => {
             return;
         }
 
-        // ---------------- SWITCH TURN ----------------
+        // ---------------- NEXT TURN ----------------
         room.turn = room.turn === "X" ? "O" : "X";
 
         io.to(roomId).emit("gameState", room);

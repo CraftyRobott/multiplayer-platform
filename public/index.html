@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Multiplayer Hub</title>
+<link rel="stylesheet" href="style.css"/>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="auth" class="card">
+    <h2>Login / Signup</h2>
+
+    <input id="username" placeholder="username" />
+    <input id="password" type="password" placeholder="password" />
+
+    <button onclick="login()">Login</button>
+    <button onclick="signup()">Signup</button>
+
+    <p id="status"></p>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="card" style="display:none;">
+    <h2>Main Menu</h2>
+
+    <button onclick="openGame()">Play Tic Tac Toe</button>
+    <button>Settings</button>
+</div>
+
+<!-- GAME -->
+<div id="game" class="card" style="display:none;">
+    <h2>Tic Tac Toe</h2>
+
+    <div id="board"></div>
+    <p id="gameStatus"></p>
+
+    <button onclick="joinGame()">Join Match</button>
+</div>
+
+<!-- CHAT BUTTON -->
+<button id="chatToggleBtn" onclick="toggleChat()" style="display:none;">💬</button>
+
+<!-- CHAT -->
+<div id="chatPanel" class="chatPanel hidden">
+    <div class="chatHeader">
+        <span>Chat</span>
+        <button onclick="toggleChat()">✖</button>
+    </div>
+
+    <div id="messages"></div>
+
+    <div class="chatInput">
+        <input id="msgInput" placeholder="message..." />
+        <button onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="menu.js"></script>
+</body>
+</html>

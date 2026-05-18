@@ -103,6 +103,22 @@ io.on("connection", (socket) => {
         });
     });
 
+        // LEADERBOARD
+    socket.on("getLeaderboard", () => {
+
+        const leaderboard = Object.entries(users)
+            .map(([name, data]) => ({
+                user: name,
+                wins: data.stats?.ttt?.wins || 0,
+                losses: data.stats?.ttt?.losses || 0,
+                draws: data.stats?.ttt?.draws || 0,
+                played: data.stats?.ttt?.played || 0
+            }))
+            .sort((a, b) => b.wins - a.wins);
+
+        socket.emit("leaderboardData", leaderboard);
+    });
+
     // QUEUE
     socket.on("joinQueue", () => {
         if (!socket.user) return;

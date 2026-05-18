@@ -25,13 +25,26 @@
 
     <h2>Main Menu</h2>
 
+    <button id="lbButton" onclick="openLeaderboard()">
+    🏆 LB
+    </button>
+
     <button class="gameTile" onclick="enterQueue()">
         <img src="assets/tictactoe.png" alt="Tic Tac Toe"/>
         <span>Play Tic Tac Toe</span>
     </button>
 
 </div>
+<div id="leaderboardPanel" class="card hidden">
 
+    <div class="lbHeader">
+        <h2>Leaderboard</h2>
+        <button onclick="closeLeaderboard()">✖</button>
+    </div>
+
+    <div id="leaderboardList"></div>
+
+</div>
 <div id="queue" class="card" style="display:none;">
     <h2>Finding Match...</h2>
     <p>Waiting for opponent</p>

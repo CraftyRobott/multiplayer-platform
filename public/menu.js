@@ -19,6 +19,45 @@ const username = document.getElementById("username");
 const password = document.getElementById("password");
 const status = document.getElementById("status");
 
+const leaderboardPanel =
+    document.getElementById("leaderboardPanel");
+
+const leaderboardList =
+    document.getElementById("leaderboardList");
+
+    function openLeaderboard() {
+
+    leaderboardPanel.classList.remove("hidden");
+
+    socket.emit("getLeaderboard");
+}
+
+function closeLeaderboard() {
+    leaderboardPanel.classList.add("hidden");
+}
+
+socket.on("leaderboardData", (data) => {
+
+    leaderboardList.innerHTML = "";
+
+    data.forEach((player, i) => {
+
+        const div = document.createElement("div");
+
+        div.className = "lbEntry";
+
+        div.innerHTML = `
+            <strong>#${i + 1} ${player.user}</strong><br>
+            Wins: ${player.wins}<br>
+            Losses: ${player.losses}<br>
+            Draws: ${player.draws}<br>
+            Played: ${player.played}
+        `;
+
+        leaderboardList.appendChild(div);
+    });
+});
+
 let currentPlayers = [];
 // AUTH
 function login() {
@@ -159,8 +198,15 @@ socket.on("gameState", (state) => {
 
     render(state.board);
 
-    gameStatus.innerText = "Turn: " + state.turn;
+    const turnIndex =
+    state.turn === "X" ? 0 : 1;
 
+const turnPlayer =
+    state.players[turnIndex];
+
+gameStatus.innerText =
+    "Turn: " + (turnPlayer?.user || state.turn);
+    
     setPlayerNames(state);
 });
 

@@ -152,3 +152,41 @@ button {
     flex:1;
     padding:10px;
 }
+
+.gameTile {
+    background: none;
+    border: none;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    gap: 8px;
+
+    cursor: pointer;
+
+    padding: 10px;
+}
+
+.gameTile img {
+    width: 100px;
+    height: 100px;
+
+    object-fit: cover;
+
+    border-radius: 14px;
+
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+
+    transition: transform 0.15s ease;
+}
+
+.gameTile span {
+    color: white;
+    font-size: 14px;
+}
+
+.gameTile:active img {
+    transform: scale(0.92);
+}

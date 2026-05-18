@@ -47,6 +47,19 @@ function enterMenu() {
     chatToggleBtn.style.display = "block";
 }
 
+function setPlayerNames(state) {
+    const youLabel = document.getElementById("youLabel");
+    const opponentLabel = document.getElementById("opponentLabel");
+
+    const me = socket.user;
+
+    const mePlayer = state.players.find(p => p.user === me);
+    const opponentPlayer = state.players.find(p => p.user !== me);
+
+    youLabel.innerText = "You: " + (mePlayer?.user || "You");
+    opponentLabel.innerText = "Opponent: " + (opponentPlayer?.user || "Waiting...");
+}
+
 // QUEUE
 function enterQueue() {
     menu.style.display = "none";
@@ -101,7 +114,10 @@ function render(board) {
 
 socket.on("gameState", (state) => {
     render(state.board);
+
     gameStatus.innerText = "Turn: " + state.turn;
+
+    setPlayerNames(state);
 });
 
 // WIN LINE

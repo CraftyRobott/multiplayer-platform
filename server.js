@@ -90,32 +90,34 @@ io.on("connection", (socket) => {
 
     // ---------- SIGNUP ----------
     socket.on("signup", async ({ username, password }, cb) => {
-        if (users[username]) return cb({ ok:false, error:"Username exists" });
+    if (users[username]) return cb({ ok:false, error:"Username exists" });
 
-        users[username] = {
-            password: await bcrypt.hash(password, 10),
-            stats: {
-                ttt: { played: 0, wins: 0, losses: 0, draws: 0 }
-            }
-        };
+    users[username] = {
+        password: await bcrypt.hash(password, 10),
+        stats: {
+            ttt: { played: 0, wins: 0, losses: 0, draws: 0 }
+        }
+    };
 
-        saveUsers(users);
+    saveUsers(users);
 
-        socket.user = username;
-        cb({ ok:true });
-    });
+    socket.user = username; // 🔥 MUST be here
+
+    cb({ ok:true });
+});
 
     // ---------- LOGIN ----------
     socket.on("login", async ({ username, password }, cb) => {
-        const user = users[username];
-        if (!user) return cb({ ok:false, error:"User not found" });
+    const user = users[username];
+    if (!user) return cb({ ok:false, error:"User not found" });
 
-        const ok = await bcrypt.compare(password, user.password);
-        if (!ok) return cb({ ok:false, error:"Wrong password" });
+    const ok = await bcrypt.compare(password, user.password);
+    if (!ok) return cb({ ok:false, error:"Wrong password" });
 
-        socket.user = username;
-        cb({ ok:true });
-    });
+    socket.user = username; // 🔥 MUST be here
+
+    cb({ ok:true });
+});
 
     // ---------- CHAT ----------
     socket.on("chatMessage", (msg) => {
@@ -138,16 +140,21 @@ io.on("connection", (socket) => {
         const p1 = queue.shift();
         const p2 = queue.shift();
 
-        const roomId = "room_" + Date.now();
+if (!p1.user || !p2.user) {
+    // safety fallback
+    return;
+}
 
-        rooms[roomId] = {
-            board: Array(9).fill(null),
-            players: [
-                { id: p1.id, user: p1.user },
-                { id: p2.id, user: p2.user }
-            ],
-            turn: "X"
-        };
+const roomId = "room_" + Date.now();
+
+rooms[roomId] = {
+    board: Array(9).fill(null),
+    players: [
+        { id: p1.id, user: p1.user },
+        { id: p2.id, user: p2.user }
+    ],
+    turn: "X"
+};
 
         p1.join(roomId);
         p2.join(roomId);

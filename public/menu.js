@@ -144,12 +144,16 @@ function drawLine(line) {
 
 // GAME OVER
 socket.on("gameOver", (data) => {
-    gameStatus.innerText = "Winner: " + data.winner;
-
-    drawLine(data.line);
+    if (data.draw) {
+        gameStatus.innerText = "It's a Draw!";
+    } else {
+        gameStatus.innerText = "Winner: " + data.winner;
+        drawLine(data.line);
+    }
 
     setTimeout(() => {
         document.getElementById("winLine").innerHTML = "";
+
         game.style.display = "none";
         menu.style.display = "block";
     }, 1500);

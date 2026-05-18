@@ -28,6 +28,7 @@ let users = loadUsers();
 const queue = [];
 const rooms = {};
 
+// ---------------- WIN CHECK ----------------
 function checkWinner(board) {
     const wins = [
         [0,1,2],[3,4,5],[6,7,8],
@@ -49,7 +50,7 @@ function checkWinner(board) {
     return null;
 }
 
-// ---------------- SOCKETS ----------------
+// ---------------- SOCKET.IO ----------------
 io.on("connection", (socket) => {
 
     socket.user = null;
@@ -132,18 +133,41 @@ io.on("connection", (socket) => {
 
         room.board[index] = symbol;
 
+        // ---------------- WIN CHECK ----------------
         const result = checkWinner(room.board);
 
         if (result) {
             io.to(roomId).emit("gameState", room);
 
             setTimeout(() => {
-                io.to(roomId).emit("gameOver", result);
+                io.to(roomId).emit("gameOver", {
+                    winner: result.winner,
+                    line: result.line,
+                    draw: false
+                });
             }, 100);
 
             return;
         }
 
+        // ---------------- DRAW CHECK ----------------
+        const isDraw = room.board.every(cell => cell !== null);
+
+        if (isDraw) {
+            io.to(roomId).emit("gameState", room);
+
+            setTimeout(() => {
+                io.to(roomId).emit("gameOver", {
+                    winner: "Draw",
+                    line: null,
+                    draw: true
+                });
+            }, 100);
+
+            return;
+        }
+
+        // ---------------- SWITCH TURN ----------------
         room.turn = room.turn === "X" ? "O" : "X";
 
         io.to(roomId).emit("gameState", room);

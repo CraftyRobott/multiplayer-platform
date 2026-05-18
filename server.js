@@ -10,7 +10,6 @@ const io = new Server(server);
 
 app.use(express.static("public"));
 
-// ---------------- USERS ----------------
 const USERS_FILE = "./users.json";
 
 function loadUsers() {
@@ -24,7 +23,6 @@ function saveUsers(users) {
 
 let users = loadUsers();
 
-// ---------------- MIGRATE OLD USERS ----------------
 for (const u in users) {
     if (!users[u].stats) {
         users[u].stats = {
@@ -33,11 +31,9 @@ for (const u in users) {
     }
 }
 
-// ---------------- GAME ----------------
 const queue = [];
 const rooms = {};
 
-// ---------------- WIN CHECK ----------------
 function checkWinner(board) {
     const wins = [
         [0,1,2],[3,4,5],[6,7,8],
@@ -45,81 +41,59 @@ function checkWinner(board) {
         [0,4,8],[2,4,6]
     ];
 
-    for (const combo of wins) {
-        const [a,b,c] = combo;
-
-        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-            return {
-                winner: board[a],
-                line: combo
-            };
+    for (const c of wins) {
+        const [a,b,c2] = c;
+        if (board[a] && board[a] === board[b] && board[a] === board[c2]) {
+            return { winner: board[a], line: c };
         }
     }
-
     return null;
 }
 
-// ---------------- STATS ----------------
-function addStat(username, type) {
-    if (!username || !users[username]) return;
+function addStat(user, type) {
+    if (!users[user]) return;
 
-    const stats = users[username].stats.ttt;
+    const s = users[user].stats.ttt;
 
-    if (type === "win") {
-        stats.wins++;
-        stats.played++;
-    }
+    if (type === "win") s.wins++;
+    if (type === "loss") s.losses++;
+    if (type === "draw") s.draws++;
 
-    if (type === "loss") {
-        stats.losses++;
-        stats.played++;
-    }
-
-    if (type === "draw") {
-        stats.draws++;
-        stats.played++;
-    }
-
+    s.played++;
     saveUsers(users);
 }
 
-// ---------------- SOCKETS ----------------
 io.on("connection", (socket) => {
 
     socket.user = null;
 
-    // ---------- SIGNUP ----------
+    // AUTH
     socket.on("signup", async ({ username, password }, cb) => {
-    if (users[username]) return cb({ ok:false, error:"Username exists" });
+        if (users[username]) return cb({ ok:false });
 
-    users[username] = {
-        password: await bcrypt.hash(password, 10),
-        stats: {
-            ttt: { played: 0, wins: 0, losses: 0, draws: 0 }
-        }
-    };
+        users[username] = {
+            password: await bcrypt.hash(password, 10),
+            stats: { ttt: { played: 0, wins: 0, losses: 0, draws: 0 } }
+        };
 
-    saveUsers(users);
+        saveUsers(users);
+        socket.user = username;
 
-    socket.user = username; // 🔥 MUST be here
+        cb({ ok:true });
+    });
 
-    cb({ ok:true });
-});
-
-    // ---------- LOGIN ----------
     socket.on("login", async ({ username, password }, cb) => {
-    const user = users[username];
-    if (!user) return cb({ ok:false, error:"User not found" });
+        const u = users[username];
+        if (!u) return cb({ ok:false });
 
-    const ok = await bcrypt.compare(password, user.password);
-    if (!ok) return cb({ ok:false, error:"Wrong password" });
+        const ok = await bcrypt.compare(password, u.password);
+        if (!ok) return cb({ ok:false });
 
-    socket.user = username; // 🔥 MUST be here
+        socket.user = username;
+        cb({ ok:true });
+    });
 
-    cb({ ok:true });
-});
-
-    // ---------- CHAT ----------
+    // CHAT
     socket.on("chatMessage", (msg) => {
         if (!socket.user) return;
 
@@ -129,8 +103,9 @@ io.on("connection", (socket) => {
         });
     });
 
-    // ---------- QUEUE ----------
+    // QUEUE
     socket.on("joinQueue", () => {
+        if (!socket.user) return;
         if (queue.includes(socket)) return;
 
         queue.push(socket);
@@ -140,21 +115,16 @@ io.on("connection", (socket) => {
         const p1 = queue.shift();
         const p2 = queue.shift();
 
-if (!p1.user || !p2.user) {
-    // safety fallback
-    return;
-}
+        const roomId = "room_" + Date.now();
 
-const roomId = "room_" + Date.now();
-
-rooms[roomId] = {
-    board: Array(9).fill(null),
-    players: [
-        { id: p1.id, user: p1.user },
-        { id: p2.id, user: p2.user }
-    ],
-    turn: "X"
-};
+        rooms[roomId] = {
+            board: Array(9).fill(null),
+            players: [
+                { id: p1.id, user: p1.user },
+                { id: p2.id, user: p2.user }
+            ],
+            turn: "X"
+        };
 
         p1.join(roomId);
         p2.join(roomId);
@@ -166,53 +136,49 @@ rooms[roomId] = {
         io.to(roomId).emit("gameState", rooms[roomId]);
     });
 
-    // ---------- MOVE ----------
-    socket.on("makeMove", (index) => {
-        const roomId = socket.roomId;
-        const room = rooms[roomId];
+    // MOVE
+    socket.on("makeMove", (i) => {
+        const room = rooms[socket.roomId];
         if (!room) return;
 
-        const playerIndex = room.players.findIndex(p => p.id === socket.id);
-        if (playerIndex === -1) return;
+        const idx = room.players.findIndex(p => p.id === socket.id);
+        if (idx === -1) return;
 
-        const symbol = playerIndex === 0 ? "X" : "O";
+        const symbol = idx === 0 ? "X" : "O";
 
         if (room.turn !== symbol) return;
-        if (room.board[index]) return;
+        if (room.board[i]) return;
 
-        room.board[index] = symbol;
+        room.board[i] = symbol;
 
         const result = checkWinner(room.board);
 
-        // ---------------- WIN ----------------
         if (result) {
-            io.to(roomId).emit("gameState", room);
+            io.to(socket.roomId).emit("gameState", room);
 
             setTimeout(() => {
                 const p1 = room.players[0].user;
                 const p2 = room.players[1].user;
 
-                const winnerUser = result.winner === "X" ? p1 : p2;
-                const loserUser  = result.winner === "X" ? p2 : p1;
+                const winUser = result.winner === "X" ? p1 : p2;
+                const loseUser = result.winner === "X" ? p2 : p1;
 
-                addStat(winnerUser, "win");
-                addStat(loserUser, "loss");
+                addStat(winUser, "win");
+                addStat(loseUser, "loss");
 
-                io.to(roomId).emit("gameOver", {
+                io.to(socket.roomId).emit("gameOver", {
                     winner: result.winner,
-                    line: result.line,
-                    draw: false
+                    line: result.line
                 });
             }, 100);
 
             return;
         }
 
-        // ---------------- DRAW ----------------
-        const isDraw = room.board.every(cell => cell !== null);
+        const draw = room.board.every(c => c !== null);
 
-        if (isDraw) {
-            io.to(roomId).emit("gameState", room);
+        if (draw) {
+            io.to(socket.roomId).emit("gameState", room);
 
             setTimeout(() => {
                 const p1 = room.players[0].user;
@@ -221,23 +187,21 @@ rooms[roomId] = {
                 addStat(p1, "draw");
                 addStat(p2, "draw");
 
-                io.to(roomId).emit("gameOver", {
+                io.to(socket.roomId).emit("gameOver", {
                     winner: "Draw",
-                    line: null,
-                    draw: true
+                    line: null
                 });
             }, 100);
 
             return;
         }
 
-        // ---------------- NEXT TURN ----------------
         room.turn = room.turn === "X" ? "O" : "X";
 
-        io.to(roomId).emit("gameState", room);
+        io.to(socket.roomId).emit("gameState", room);
     });
 });
 
 server.listen(3000, () => {
-    console.log("Server running on http://localhost:3000");
+    console.log("running on http://localhost:3000");
 });

@@ -3,10 +3,10 @@
     "password": "$2b$10$V3jfMqbtRfepCTZyXITpP.kiUsDn2oR.R0ChWaodOOOjwv/jfdwFi",
     "stats": {
       "ttt": {
-        "played": 5,
-        "wins": 2,
+        "played": 10,
+        "wins": 5,
         "draws": 0,
-        "losses": 1
+        "losses": 3
       }
     }
   },
@@ -14,10 +14,21 @@
     "password": "$2b$10$6zFfrnvt5iwlQYIVjl5QuuYj6EgWoeA44jcNxocEL7SsMV0ji.1uq",
     "stats": {
       "ttt": {
-        "played": 5,
-        "wins": 4,
+        "played": 10,
+        "wins": 6,
         "draws": 0,
-        "losses": null
+        "losses": 3
+      }
+    }
+  },
+  "": {
+    "password": "$2b$10$3qVtQPvCeoMJqqC5MaY5s.z0Kivt/FmO9Y.GL9bL/8Pw14l9Qyi1C",
+    "stats": {
+      "ttt": {
+        "played": 0,
+        "wins": 0,
+        "losses": 0,
+        "draws": 0
       }
     }
   }

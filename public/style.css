@@ -206,3 +206,21 @@ button {
 
     opacity: 0.9;
 }
+
+.cell {
+    aspect-ratio: 1 / 1;
+
+    background: #222;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    font-size: 42px;
+
+    border-radius: 10px;
+
+    user-select: none;
+
+    cursor: pointer;
+}

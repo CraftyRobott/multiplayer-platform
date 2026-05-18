@@ -19,13 +19,18 @@ const username = document.getElementById("username");
 const password = document.getElementById("password");
 const status = document.getElementById("status");
 
+let currentPlayers = [];
 // AUTH
 function login() {
     socket.emit("login", {
         username: username.value,
         password: password.value
     }, (res) => {
-        if (!res.ok) return status.innerText = res.error;
+        if (!res.ok) {
+            status.innerText = "Login failed";
+            return;
+        }
+
         enterMenu();
     });
 }
@@ -35,7 +40,11 @@ function signup() {
         username: username.value,
         password: password.value
     }, (res) => {
-        if (!res.ok) return status.innerText = res.error;
+        if (!res.ok) {
+            status.innerText = "Signup failed";
+            return;
+        }
+
         enterMenu();
     });
 }
@@ -43,35 +52,52 @@ function signup() {
 // MENU
 function enterMenu() {
     auth.style.display = "none";
-    menu.style.display = "block";
-    chatToggleBtn.style.display = "block";
+    menu.style.display = "flex";
+
+    chatToggleBtn.style.display = "flex";
 }
 
+// FIXED PLAYER NAMES
 function setPlayerNames(state) {
     const youLabel = document.getElementById("youLabel");
     const opponentLabel = document.getElementById("opponentLabel");
 
-    const me = socket.user;
+    const meId = socket.id;
 
-    const mePlayer = state.players.find(p => p.user === me);
-    const opponentPlayer = state.players.find(p => p.user !== me);
+    const meIndex =
+        state.players.findIndex(p => p.id === meId);
 
-    youLabel.innerText = "You: " + (mePlayer?.user || "You");
-    opponentLabel.innerText = "Opponent: " + (opponentPlayer?.user || "Waiting...");
+    const opponentIndex =
+        state.players.findIndex(p => p.id !== meId);
+
+    const mePlayer = state.players[meIndex];
+    const opponentPlayer = state.players[opponentIndex];
+
+    const meSymbol =
+        meIndex === 0 ? "X" : "O";
+
+    const opponentSymbol =
+        opponentIndex === 0 ? "X" : "O";
+
+    youLabel.innerText =
+        `You: ${mePlayer?.user || "?"} (${meSymbol})`;
+
+    opponentLabel.innerText =
+        `Opponent: ${opponentPlayer?.user || "?"} (${opponentSymbol})`;
 }
 
 // QUEUE
 function enterQueue() {
     menu.style.display = "none";
-    queue.style.display = "block";
+    queue.style.display = "flex";
 
     socket.emit("joinQueue");
 }
 
-// MATCH
+// MATCH FOUND
 socket.on("matchFound", () => {
     queue.style.display = "none";
-    game.style.display = "block";
+    game.style.display = "flex";
 
     gameStatus.innerText = "Game started";
 });
@@ -85,15 +111,25 @@ function sendMessage() {
     if (!msgInput.value.trim()) return;
 
     socket.emit("chatMessage", msgInput.value);
+
     msgInput.value = "";
 }
 
+msgInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+        sendMessage();
+    }
+});
+
 socket.on("chatMessage", (data) => {
     const div = document.createElement("div");
+
     div.className = "msg";
+
     div.textContent = `${data.user}: ${data.msg}`;
 
     messages.appendChild(div);
+
     messages.scrollTop = messages.scrollHeight;
 });
 
@@ -104,15 +140,23 @@ function render(board) {
     board.forEach((cell, i) => {
         const tile = document.createElement("div");
 
+        // IMPORTANT FIX
+        tile.className = "cell";
+
         tile.textContent = cell || "";
 
-        tile.onclick = () => socket.emit("makeMove", i);
+        tile.onclick = () => {
+            socket.emit("makeMove", i);
+        };
 
         boardEl.appendChild(tile);
     });
 }
 
 socket.on("gameState", (state) => {
+
+    currentPlayers = state.players;
+
     render(state.board);
 
     gameStatus.innerText = "Turn: " + state.turn;
@@ -123,6 +167,7 @@ socket.on("gameState", (state) => {
 // WIN LINE
 function drawLine(line) {
     const winLine = document.getElementById("winLine");
+
     winLine.innerHTML = "";
 
     const board = document.getElementById("board");
@@ -139,38 +184,61 @@ function drawLine(line) {
     const x2 = c.left + c.width / 2 - boardRect.left;
     const y2 = c.top + c.height / 2 - boardRect.top;
 
-    const length = Math.sqrt((x2 - x1)**2 + (y2 - y1)**2);
-    const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+    const length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+
+    const angle =
+        Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
 
     const lineEl = document.createElement("div");
 
     lineEl.style.position = "absolute";
+
     lineEl.style.left = `${x1}px`;
     lineEl.style.top = `${y1}px`;
 
     lineEl.style.width = `${length}px`;
-    lineEl.style.height = "5px";
+    lineEl.style.height = "6px";
+
     lineEl.style.background = "red";
 
     lineEl.style.transformOrigin = "0 50%";
-    lineEl.style.transform = `rotate(${angle}deg)`;
+
+    lineEl.style.transform =
+        `rotate(${angle}deg)`;
+
+    lineEl.style.borderRadius = "999px";
 
     winLine.appendChild(lineEl);
 }
 
 // GAME OVER
 socket.on("gameOver", (data) => {
+
     if (data.draw) {
-        gameStatus.innerText = "It's a Draw!";
+        gameStatus.innerText = "Draw!";
     } else {
-        gameStatus.innerText = "Winner: " + data.winner;
+        const meId = socket.id;
+
+const statePlayers = currentPlayers || [];
+
+const winnerIndex =
+    data.winner === "X" ? 0 : 1;
+
+const winnerPlayer =
+    statePlayers[winnerIndex];
+
+gameStatus.innerText =
+    "Winner: " + (winnerPlayer?.user || data.winner);
         drawLine(data.line);
     }
 
     setTimeout(() => {
+
         document.getElementById("winLine").innerHTML = "";
 
         game.style.display = "none";
-        menu.style.display = "block";
+
+        menu.style.display = "flex";
+
     }, 1500);
 });

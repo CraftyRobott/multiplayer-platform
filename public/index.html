@@ -9,7 +9,6 @@
 
 <body>
 
-<!-- LOGIN -->
 <div id="auth" class="card">
     <h2>Login / Signup</h2>
 
@@ -22,28 +21,27 @@
     <p id="status"></p>
 </div>
 
-<!-- MENU -->
 <div id="menu" class="card" style="display:none;">
     <h2>Main Menu</h2>
-
     <button onclick="enterQueue()">Play Tic Tac Toe</button>
 </div>
 
-<!-- QUEUE -->
 <div id="queue" class="card" style="display:none;">
     <h2>Finding Match...</h2>
     <p>Waiting for opponent</p>
 </div>
 
-<!-- GAME -->
 <div id="game" class="card" style="display:none;">
     <h2>Tic Tac Toe</h2>
 
-    <div id="board"></div>
+    <div id="boardWrapper">
+        <div id="board"></div>
+        <div id="winLine"></div>
+    </div>
+
     <p id="gameStatus"></p>
 </div>
 
-<!-- CHAT -->
 <button id="chatToggleBtn" onclick="toggleChat()" style="display:none;">💬</button>
 
 <div id="chatPanel" class="chatPanel hidden">
@@ -62,6 +60,5 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="menu.js"></script>
-
 </body>
 </html>

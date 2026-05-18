@@ -1,6 +1,6 @@
 const socket = io();
 
-// ---------------- DOM CACHE (IMPORTANT FIX) ----------------
+// DOM
 const auth = document.getElementById("auth");
 const menu = document.getElementById("menu");
 const queue = document.getElementById("queue");
@@ -19,7 +19,7 @@ const username = document.getElementById("username");
 const password = document.getElementById("password");
 const status = document.getElementById("status");
 
-// ---------------- AUTH ----------------
+// AUTH
 function login() {
     socket.emit("login", {
         username: username.value,
@@ -40,14 +40,14 @@ function signup() {
     });
 }
 
-// ---------------- MENU ----------------
+// MENU
 function enterMenu() {
     auth.style.display = "none";
     menu.style.display = "block";
     chatToggleBtn.style.display = "block";
 }
 
-// ---------------- QUEUE ----------------
+// QUEUE
 function enterQueue() {
     menu.style.display = "none";
     queue.style.display = "block";
@@ -55,15 +55,15 @@ function enterQueue() {
     socket.emit("joinQueue");
 }
 
-// ---------------- MATCH FOUND ----------------
+// MATCH
 socket.on("matchFound", () => {
     queue.style.display = "none";
     game.style.display = "block";
 
-    gameStatus.innerText = "Game starting...";
+    gameStatus.innerText = "Game started";
 });
 
-// ---------------- CHAT ----------------
+// CHAT
 function toggleChat() {
     chatPanel.classList.toggle("hidden");
 }
@@ -84,42 +84,51 @@ socket.on("chatMessage", (data) => {
     messages.scrollTop = messages.scrollHeight;
 });
 
-// ---------------- GAME RENDER ----------------
+// GAME RENDER
 function render(board) {
     boardEl.innerHTML = "";
 
     board.forEach((cell, i) => {
         const tile = document.createElement("div");
 
-        tile.style = `
-            height:80px;
-            background:#222;
-            display:flex;
-            justify-content:center;
-            align-items:center;
-            margin:2px;
-            border-radius:8px;
-            font-size:24px;
-        `;
-
         tile.textContent = cell || "";
 
-        tile.onclick = () => {
-            socket.emit("makeMove", i);
-        };
+        tile.onclick = () => socket.emit("makeMove", i);
 
         boardEl.appendChild(tile);
     });
 }
 
-// ---------------- GAME UPDATES ----------------
 socket.on("gameState", (state) => {
-    if (!state) return;
-
     render(state.board);
     gameStatus.innerText = "Turn: " + state.turn;
 });
 
+// WIN LINE
+function drawLine(line) {
+    const winLine = document.getElementById("winLine");
+    winLine.innerHTML = "";
+
+    const el = document.createElement("div");
+    el.style.position = "absolute";
+    el.style.width = "100%";
+    el.style.height = "4px";
+    el.style.background = "red";
+    el.style.top = "50%";
+    el.style.transform = "rotate(45deg)";
+
+    winLine.appendChild(el);
+}
+
+// GAME OVER
 socket.on("gameOver", (data) => {
     gameStatus.innerText = "Winner: " + data.winner;
+
+    drawLine(data.line);
+
+    setTimeout(() => {
+        document.getElementById("winLine").innerHTML = "";
+        game.style.display = "none";
+        menu.style.display = "block";
+    }, 1500);
 });

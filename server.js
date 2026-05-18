@@ -24,7 +24,7 @@ function saveUsers(users) {
 
 let users = loadUsers();
 
-// ---------------- GAME ----------------
+// ---------------- GAME STATE ----------------
 const queue = [];
 const rooms = {};
 
@@ -35,11 +35,17 @@ function checkWinner(board) {
         [0,4,8],[2,4,6]
     ];
 
-    for (const [a,b,c] of wins) {
+    for (const combo of wins) {
+        const [a,b,c] = combo;
+
         if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-            return board[a];
+            return {
+                winner: board[a],
+                line: combo
+            };
         }
     }
+
     return null;
 }
 
@@ -126,13 +132,15 @@ io.on("connection", (socket) => {
 
         room.board[index] = symbol;
 
-        const winner = checkWinner(room.board);
+        const result = checkWinner(room.board);
 
-        if (winner) {
-            io.to(roomId).emit("gameOver", { winner });
+        if (result) {
+            io.to(roomId).emit("gameState", room);
 
-            room.board = Array(9).fill(null);
-            room.turn = "X";
+            setTimeout(() => {
+                io.to(roomId).emit("gameOver", result);
+            }, 100);
+
             return;
         }
 

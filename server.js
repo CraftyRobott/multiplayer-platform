@@ -10,9 +10,9 @@ const io = new Server(server);
 
 app.use(express.static("public"));
 
+// ---------------- USERS ----------------
 const USERS_FILE = "./users.json";
 
-// ---------------- USERS ----------------
 function loadUsers() {
     if (!fs.existsSync(USERS_FILE)) return {};
     return JSON.parse(fs.readFileSync(USERS_FILE));
@@ -24,7 +24,8 @@ function saveUsers(users) {
 
 let users = loadUsers();
 
-// ---------------- GAME STATE ----------------
+// ---------------- GAME ----------------
+const queue = [];
 const rooms = {};
 
 function checkWinner(board) {
@@ -47,7 +48,7 @@ io.on("connection", (socket) => {
 
     socket.user = null;
 
-    // SIGNUP
+    // ---------- AUTH ----------
     socket.on("signup", async ({ username, password }, cb) => {
         if (users[username]) return cb({ ok:false, error:"Username exists" });
 
@@ -61,7 +62,6 @@ io.on("connection", (socket) => {
         cb({ ok:true });
     });
 
-    // LOGIN
     socket.on("login", async ({ username, password }, cb) => {
         const user = users[username];
         if (!user) return cb({ ok:false, error:"User not found" });
@@ -73,7 +73,7 @@ io.on("connection", (socket) => {
         cb({ ok:true });
     });
 
-    // ---------------- CHAT ----------------
+    // ---------- CHAT ----------
     socket.on("chatMessage", (msg) => {
         if (!socket.user) return;
 
@@ -83,29 +83,39 @@ io.on("connection", (socket) => {
         });
     });
 
-    // ---------------- GAME ----------------
-    socket.on("joinGame", (roomId) => {
-        if (!rooms[roomId]) {
-            rooms[roomId] = {
-                board: Array(9).fill(null),
-                players: [],
-                turn: "X"
-            };
-        }
+    // ---------- QUEUE ----------
+    socket.on("joinQueue", () => {
+        if (queue.includes(socket)) return;
 
-        const room = rooms[roomId];
-        if (room.players.length >= 2) return;
+        queue.push(socket);
 
-        room.players.push(socket.id);
-        socket.roomId = roomId;
+        if (queue.length < 2) return;
 
-        socket.join(roomId);
+        const p1 = queue.shift();
+        const p2 = queue.shift();
 
-        io.to(roomId).emit("gameState", room);
+        const roomId = "room_" + Date.now();
+
+        rooms[roomId] = {
+            board: Array(9).fill(null),
+            players: [p1.id, p2.id],
+            turn: "X"
+        };
+
+        p1.join(roomId);
+        p2.join(roomId);
+
+        p1.roomId = roomId;
+        p2.roomId = roomId;
+
+        io.to(roomId).emit("matchFound");
+        io.to(roomId).emit("gameState", rooms[roomId]);
     });
 
+    // ---------- GAME MOVES ----------
     socket.on("makeMove", (index) => {
-        const room = rooms[socket.roomId];
+        const roomId = socket.roomId;
+        const room = rooms[roomId];
         if (!room) return;
 
         const playerIndex = room.players.indexOf(socket.id);
@@ -119,14 +129,16 @@ io.on("connection", (socket) => {
         const winner = checkWinner(room.board);
 
         if (winner) {
-            io.to(socket.roomId).emit("gameOver", { winner });
+            io.to(roomId).emit("gameOver", { winner });
+
             room.board = Array(9).fill(null);
             room.turn = "X";
-        } else {
-            room.turn = room.turn === "X" ? "O" : "X";
+            return;
         }
 
-        io.to(socket.roomId).emit("gameState", room);
+        room.turn = room.turn === "X" ? "O" : "X";
+
+        io.to(roomId).emit("gameState", room);
     });
 });
 

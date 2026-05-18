@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
+<meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Multiplayer Hub</title>
 <link rel="stylesheet" href="style.css"/>
@@ -13,8 +13,8 @@
 <div id="auth" class="card">
     <h2>Login / Signup</h2>
 
-    <input id="username" placeholder="username" />
-    <input id="password" type="password" placeholder="password" />
+    <input id="username" placeholder="username"/>
+    <input id="password" type="password" placeholder="password"/>
 
     <button onclick="login()">Login</button>
     <button onclick="signup()">Signup</button>
@@ -26,8 +26,13 @@
 <div id="menu" class="card" style="display:none;">
     <h2>Main Menu</h2>
 
-    <button onclick="openGame()">Play Tic Tac Toe</button>
-    <button>Settings</button>
+    <button onclick="enterQueue()">Play Tic Tac Toe</button>
+</div>
+
+<!-- QUEUE -->
+<div id="queue" class="card" style="display:none;">
+    <h2>Finding Match...</h2>
+    <p>Waiting for opponent</p>
 </div>
 
 <!-- GAME -->
@@ -36,14 +41,11 @@
 
     <div id="board"></div>
     <p id="gameStatus"></p>
-
-    <button onclick="joinGame()">Join Match</button>
 </div>
 
-<!-- CHAT BUTTON -->
+<!-- CHAT -->
 <button id="chatToggleBtn" onclick="toggleChat()" style="display:none;">💬</button>
 
-<!-- CHAT -->
 <div id="chatPanel" class="chatPanel hidden">
     <div class="chatHeader">
         <span>Chat</span>
@@ -53,12 +55,13 @@
     <div id="messages"></div>
 
     <div class="chatInput">
-        <input id="msgInput" placeholder="message..." />
+        <input id="msgInput" placeholder="message..."/>
         <button onclick="sendMessage()">Send</button>
     </div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="menu.js"></script>
+
 </body>
 </html>

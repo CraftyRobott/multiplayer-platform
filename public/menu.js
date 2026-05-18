@@ -109,15 +109,37 @@ function drawLine(line) {
     const winLine = document.getElementById("winLine");
     winLine.innerHTML = "";
 
-    const el = document.createElement("div");
-    el.style.position = "absolute";
-    el.style.width = "100%";
-    el.style.height = "4px";
-    el.style.background = "red";
-    el.style.top = "50%";
-    el.style.transform = "rotate(45deg)";
+    const board = document.getElementById("board");
+    const tiles = board.children;
 
-    winLine.appendChild(el);
+    const a = tiles[line[0]].getBoundingClientRect();
+    const c = tiles[line[2]].getBoundingClientRect();
+
+    const boardRect = board.getBoundingClientRect();
+
+    const x1 = a.left + a.width / 2 - boardRect.left;
+    const y1 = a.top + a.height / 2 - boardRect.top;
+
+    const x2 = c.left + c.width / 2 - boardRect.left;
+    const y2 = c.top + c.height / 2 - boardRect.top;
+
+    const length = Math.sqrt((x2 - x1)**2 + (y2 - y1)**2);
+    const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+
+    const lineEl = document.createElement("div");
+
+    lineEl.style.position = "absolute";
+    lineEl.style.left = `${x1}px`;
+    lineEl.style.top = `${y1}px`;
+
+    lineEl.style.width = `${length}px`;
+    lineEl.style.height = "5px";
+    lineEl.style.background = "red";
+
+    lineEl.style.transformOrigin = "0 50%";
+    lineEl.style.transform = `rotate(${angle}deg)`;
+
+    winLine.appendChild(lineEl);
 }
 
 // GAME OVER
